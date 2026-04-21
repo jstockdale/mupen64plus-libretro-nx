@@ -40,6 +40,10 @@ struct ucode_info_t {
 struct cached_ucodes_t {
     struct ucode_info_t infos[CACHED_UCODES_MAX_SIZE];
     int count;
+    /* Index of the most recent hit. Games typically cycle a small set of
+     * ucodes, so checking this slot first turns the common case into a
+     * single compare before falling back to the linear MRU scan. */
+    int last_hit;
 };
 
 /* cic_x105 ucode */

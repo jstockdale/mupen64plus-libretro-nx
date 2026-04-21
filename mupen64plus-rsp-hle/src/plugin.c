@@ -231,6 +231,7 @@ EXPORT void CALL hleInitiateRSP(RSP_INFO Rsp_Info, unsigned int* CycleCount)
 EXPORT void CALL hleRomClosed(void)
 {
      g_hle.cached_ucodes.count = 0;
+     g_hle.cached_ucodes.last_hit = 0;
      
     /* notify fallback plugin */
     /*if (l_RomClosed) {

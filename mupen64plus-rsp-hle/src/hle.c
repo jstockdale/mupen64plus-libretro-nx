@@ -115,16 +115,31 @@ void hle_execute(struct hle_t* hle)
     bool match = false;
     struct cached_ucodes_t * cached_ucodes = &hle->cached_ucodes;
     struct ucode_info_t *info = NULL;
-    if (cached_ucodes->count > 0)
-        info = &cached_ucodes->infos[cached_ucodes->count-1];
-    for (int i = 0; i < cached_ucodes->count; i++)
+
+    /* Fast path: games typically submit the same ucode every task, so check
+     * the last-hit slot before walking the cache. */
+    const int last = cached_ucodes->last_hit;
+    if (last < cached_ucodes->count)
     {
+        info = &cached_ucodes->infos[last];
         if (info->uc_start == uc_start && info->uc_dstart == uc_dstart && info->uc_dsize == uc_dsize)
-        {
             match = true;
-            break;
+    }
+
+    /* Slow path: linear MRU scan. */
+    if (!match && cached_ucodes->count > 0)
+    {
+        info = &cached_ucodes->infos[cached_ucodes->count - 1];
+        for (int i = cached_ucodes->count - 1; i >= 0; i--)
+        {
+            if (info->uc_start == uc_start && info->uc_dstart == uc_dstart && info->uc_dsize == uc_dsize)
+            {
+                match = true;
+                cached_ucodes->last_hit = i;
+                break;
+            }
+            info--;
         }
-        info--;
     }
 
     if (!match)
@@ -134,6 +149,7 @@ void hle_execute(struct hle_t* hle)
         info->uc_dstart = uc_dstart;
         info->uc_dsize = uc_dsize;
         info->uc_pfunc = task_detection(hle);
+        cached_ucodes->last_hit = cached_ucodes->count;
         cached_ucodes->count++;
         assert(cached_ucodes->count <= CACHED_UCODES_MAX_SIZE);
         assert(info->uc_pfunc != NULL);
