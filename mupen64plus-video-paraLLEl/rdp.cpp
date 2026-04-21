@@ -17,7 +17,9 @@ const struct retro_hw_render_interface_vulkan *vulkan;
 
 static int cmd_cur;
 static int cmd_ptr;
-static uint32_t cmd_data[0x00040000 >> 2];
+/* Aligned to uint64_t so the 64-bit batched loads in process_commands are
+ * guaranteed safe on architectures that penalize misaligned accesses. */
+alignas(uint64_t) static uint32_t cmd_data[0x00040000 >> 2];
 static uint64_t pending_timeline_value, timeline_value;
 
 static unique_ptr<Util::TimelineTraceFile> timeline_trace_file;
@@ -62,13 +64,17 @@ void process_commands()
 		return;
 
 	uint32_t offset = DP_CURRENT;
+	/* Both source and destination are 8-byte aligned (offset masks below keep
+	 * source aligned; cmd_data is alignas(uint64_t) and indexed at 2*cmd_ptr).
+	 * Collapse the two 32-bit loads+stores into one 64-bit move to halve the
+	 * memory ops in this inner copy loop. */
 	if (*GET_GFX_INFO(DPC_STATUS_REG) & DP_STATUS_XBUS_DMA)
 	{
 		do
 		{
 			offset &= 0xFF8;
-			cmd_data[2 * cmd_ptr + 0] = *reinterpret_cast<const uint32_t *>(SP_DMEM + offset);
-			cmd_data[2 * cmd_ptr + 1] = *reinterpret_cast<const uint32_t *>(SP_DMEM + offset + 4);
+			*reinterpret_cast<uint64_t *>(&cmd_data[2 * cmd_ptr]) =
+				*reinterpret_cast<const uint64_t *>(SP_DMEM + offset);
 			offset += sizeof(uint64_t);
 			cmd_ptr++;
 		} while (--length > 0);
@@ -84,8 +90,8 @@ void process_commands()
 			do
 			{
 				offset &= 0xFFFFF8;
-				cmd_data[2 * cmd_ptr + 0] = *reinterpret_cast<const uint32_t *>(DRAM + offset);
-				cmd_data[2 * cmd_ptr + 1] = *reinterpret_cast<const uint32_t *>(DRAM + offset + 4);
+				*reinterpret_cast<uint64_t *>(&cmd_data[2 * cmd_ptr]) =
+					*reinterpret_cast<const uint64_t *>(DRAM + offset);
 				offset += sizeof(uint64_t);
 				cmd_ptr++;
 			} while (--length > 0);
