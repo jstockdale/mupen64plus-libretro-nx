@@ -258,24 +258,6 @@ uint32_t* r4300_pc(struct r4300_core* r4300)
 #endif
 }
 
-struct precomp_instr** r4300_pc_struct(struct r4300_core* r4300)
-{
-#ifndef NEW_DYNAREC
-    return &r4300->pc;
-#else
-    return &r4300->new_dynarec_hot_state.pc;
-#endif
-}
-
-int* r4300_stop(struct r4300_core* r4300)
-{
-#ifndef NEW_DYNAREC
-    return &r4300->stop;
-#else
-    return &r4300->new_dynarec_hot_state.stop;
-#endif
-}
-
 unsigned int get_r4300_emumode(struct r4300_core* r4300)
 {
     return r4300->emumode;
