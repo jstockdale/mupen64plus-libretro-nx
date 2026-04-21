@@ -2042,13 +2042,18 @@ void retro_unload_game(void)
 
 void retro_run (void)
 {
+    /* current_rdp_type is fixed for the session after startup (see
+     * update_variables(true) in retro_load_game). Hoist it into a local so the
+     * compiler doesn't reload the global across co_switch and video_cb. */
+    const enum rdp_plugin_type rdp = current_rdp_type;
+
     libretro_swap_buffer = false;
     static bool updated = false;
 
     if (environ_cb(RETRO_ENVIRONMENT_GET_VARIABLE_UPDATE, &updated) && updated)
        update_variables(false);
 
-    if(current_rdp_type == RDP_PLUGIN_GLIDEN64)
+    if (rdp == RDP_PLUGIN_GLIDEN64)
     {
        if(EnableThreadedRenderer)
        {
@@ -2058,31 +2063,31 @@ void retro_run (void)
              emuThreadRunning = true;
           }
        }
-       
+
        glsm_ctl(GLSM_CTL_STATE_BIND, NULL);
     }
 
     co_switch(game_thread);
 
-    if(current_rdp_type == RDP_PLUGIN_GLIDEN64)
+    if (rdp == RDP_PLUGIN_GLIDEN64)
     {
        glsm_ctl(GLSM_CTL_STATE_UNBIND, NULL);
     }
-    
+
     if (libretro_swap_buffer)
     {
-       if(current_rdp_type == RDP_PLUGIN_GLIDEN64)
+       if (rdp == RDP_PLUGIN_GLIDEN64)
        {
           video_cb(RETRO_HW_FRAME_BUFFER_VALID, retro_screen_width, retro_screen_height, 0);
        }
 #ifdef HAVE_THR_AL
-       else if(current_rdp_type == RDP_PLUGIN_ANGRYLION)
+       else if (rdp == RDP_PLUGIN_ANGRYLION)
        {
           video_cb(prescale, retro_screen_width, retro_screen_height, screen_pitch);
        }
 #endif // HAVE_THR_AL
 #ifdef HAVE_PARALLEL_RDP
-       else if (current_rdp_type == RDP_PLUGIN_PARALLEL)
+       else if (rdp == RDP_PLUGIN_PARALLEL)
        {
            parallel_profile_video_refresh_begin();
            video_cb(parallel_frame_is_valid() ? RETRO_HW_FRAME_BUFFER_VALID : NULL,
